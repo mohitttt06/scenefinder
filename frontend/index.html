@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SceneFinder — Less searching. More editing.</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero">
+      <div class="brand">
+        <h1>SceneFinder</h1>
+        <p class="tagline">Less searching. More editing.</p>
+      </div>
+
+      <form id="search-form" class="search-form" role="search" novalidate>
+        <label for="search-input" class="sr-only">Search movie, series, or character</label>
+        <input
+          id="search-input"
+          name="q"
+          type="search"
+          maxlength="120"
+          autocomplete="off"
+          placeholder="Enter a movie, series or character name..."
+          required
+        />
+        <button id="search-button" type="submit">Search</button>
+      </form>
+
+      <div id="search-meta" class="search-meta" aria-live="polite"></div>
+    </header>
+
+    <main id="results-layout" class="results-grid" aria-live="polite">
+      <section class="platform-section" aria-labelledby="youtube-heading">
+        <div class="section-header">
+          <div>
+            <h2 id="youtube-heading">YouTube Scenepacks</h2>
+            <p class="section-subtitle">Direct video links filtered for editing footage</p>
+          </div>
+          <span id="youtube-badge" class="status-badge status-idle">Ready</span>
+        </div>
+
+        <div id="youtube-state" class="platform-state">
+          Enter a movie or web series name above to discover YouTube scenepacks.
+        </div>
+        <div id="youtube-results" class="results-list"></div>
+      </section>
+
+      <section class="platform-section" aria-labelledby="instagram-heading">
+        <div class="section-header">
+          <div>
+            <h2 id="instagram-heading">Instagram Scenepacks</h2>
+            <p class="section-subtitle">Direct post and reel permalinks for creator packs</p>
+          </div>
+          <span id="instagram-badge" class="status-badge status-idle">Ready</span>
+        </div>
+
+        <div id="instagram-state" class="platform-state">
+          Enter a movie or web series name above to discover Instagram scenepacks.
+        </div>
+        <div id="instagram-results" class="results-list"></div>
+        <div id="instagram-manual-aid" class="manual-aid hidden"></div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>
+        SceneFinder is a discovery and linking tool. It does not host, download, or distribute media.
+        Users are responsible for verifying copyright and obtaining appropriate permissions before reusing footage.
+      </p>
+    </footer>
+  </div>
+
+  <script src="/static/script.js"></script>
+</body>
+</html>

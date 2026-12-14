@@ -1,0 +1,1 @@
+"""Platform retrieval provider adapters."""
