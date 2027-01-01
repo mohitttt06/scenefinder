@@ -1,77 +1,155 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SceneFinder — Less searching. More editing.</title>
-  <link rel="stylesheet" href="/static/style.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0c0e">
+  <title>SceneFinder — Scenepack discovery for editors</title>
+  <link rel="icon" href="/static/mark.svg">
+  <link rel="stylesheet" href="/static/style.css">
+  <script defer src="/static/script.js"></script>
 </head>
 <body>
-  <div class="page-shell">
-    <header class="hero">
-      <div class="brand">
-        <h1>SceneFinder</h1>
-        <p class="tagline">Less searching. More editing.</p>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="history" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.4 7.2M3 5v6h6m3-4v5l3 2"/></symbol>
+    <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9a2.75 2.75 0 1 1 4.1 2.4c-1 .6-1.4.9-1.4 2M12 17h.01"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="lens" viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="7.5"/><path d="m16.3 16.3 5 5"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="film" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="2.5"/><path d="M6 3v18M18 3v18M6 12h12M2 9h4M2 15h4M18 9h4m-4 6h4"/></symbol>
+    <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4.5"/><path d="M4 21v-1.5a4.5 4.5 0 0 1 4.5-4.5h7a4.5 4.5 0 0 1 4.5 4.5V21"/></symbol>
+    <symbol id="pair" viewBox="0 0 24 24"><circle cx="9" cy="7.5" r="4.3"/><path d="M2 21v-1.5A4.5 4.5 0 0 1 6.5 15h5a4.5 4.5 0 0 1 4.5 4.5V21M16 3.5a4.1 4.1 0 0 1 0 8M18.5 15a4.6 4.6 0 0 1 3.5 4.5V21"/></symbol>
+    <symbol id="youtube" viewBox="0 0 24 24" stroke="none"><rect x=".5" y="4" width="23" height="16" rx="4.5" fill="#ff2938"/><path d="M10 8.4v7.2l6-3.6z" fill="white"/></symbol>
+    <linearGradient id="ig-color" x1="0" y1="1" x2=".8" y2="0"><stop stop-color="#ffd060"/><stop offset=".45" stop-color="#ff445d"/><stop offset="1" stop-color="#ba55ff"/></linearGradient>
+    <symbol id="instagram" viewBox="0 0 24 24" stroke="url(#ig-color)" stroke-width="2.3"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.4"/><circle cx="17.6" cy="6.5" r=".45"/></symbol>
+  </svg>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="brand" href="/"><img src="/static/mark.svg" width="34" height="34" alt="">SceneFinder</a>
+      <button class="nav-action" id="recent" aria-haspopup="dialog" aria-label="Recent searches">
+        <svg class="icon" aria-hidden="true"><use href="#history"/></svg><span>Recent searches</span>
+      </button>
+      <button class="nav-action" id="guide" aria-haspopup="dialog" aria-label="How it works">
+        <svg class="icon" aria-hidden="true"><use href="#help"/></svg><span>How it works</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="wrap">
+        <h1>Find your next <em>scene.</em></h1>
+        <p class="tagline">Discover scenepacks across
+          <span><svg class="icon" aria-hidden="true"><use href="#youtube"/></svg>YouTube</span> and
+          <span><svg class="icon" aria-hidden="true"><use href="#instagram"/></svg>Instagram</span>
+        </p>
+        <form id="search-form" role="search" novalidate>
+          <svg class="icon" aria-hidden="true"><use href="#lens"/></svg>
+          <input id="search-input" name="q" type="search" maxlength="120" autocomplete="off"
+            aria-label="Search for a movie, series, or character" aria-keyshortcuts="/"
+            placeholder="Search movie, series, or character..." required>
+          <kbd aria-hidden="true">/</kbd>
+          <button id="search-button" type="submit" class="primary"><span>Search</span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+        </form>
+        <p id="feedback" role="alert"></p>
+        <div class="examples">
+          <span>Try</span>
+          <button>Interstellar</button><button>Breaking Bad</button><button>Game of Thrones</button>
+        </div>
       </div>
-
-      <form id="search-form" class="search-form" role="search" novalidate>
-        <label for="search-input" class="sr-only">Search movie, series, or character</label>
-        <input
-          id="search-input"
-          name="q"
-          type="search"
-          maxlength="120"
-          autocomplete="off"
-          placeholder="Enter a movie, series or character name..."
-          required
-        />
-        <button id="search-button" type="submit">Search</button>
-      </form>
-
-      <div id="search-meta" class="search-meta" aria-live="polite"></div>
-    </header>
-
-    <main id="results-layout" class="results-grid" aria-live="polite">
-      <section class="platform-section" aria-labelledby="youtube-heading">
-        <div class="section-header">
-          <div>
-            <h2 id="youtube-heading">YouTube Scenepacks</h2>
-            <p class="section-subtitle">Direct video links filtered for editing footage</p>
+      <div class="timeline" aria-hidden="true"><div class="wrap"></div></div>
+    </div>
+    <div class="wrap workspace">
+      <div id="media-context" class="media-context hidden" aria-live="polite"></div>
+      <div class="explore">
+        <h2>Explore by</h2>
+        <div class="modes" role="group" aria-label="Choose which section to show after search">
+          <button class="mode" data-scope="general" aria-pressed="false">
+            <svg class="icon" aria-hidden="true"><use href="#film"/></svg>
+            <strong>General</strong><span>Full movie &amp; series packs</span>
+            <svg class="icon go" aria-hidden="true"><use href="#arrow"/></svg>
+          </button>
+          <button class="mode" data-scope="characters" aria-pressed="false">
+            <svg class="icon" aria-hidden="true"><use href="#person"/></svg>
+            <strong>Character</strong><span>Scenes of one character</span>
+            <svg class="icon go" aria-hidden="true"><use href="#arrow"/></svg>
+          </button>
+          <button class="mode" data-scope="duos" aria-pressed="false">
+            <svg class="icon" aria-hidden="true"><use href="#pair"/></svg>
+            <strong>Character Duo</strong><span>Two characters together</span>
+            <svg class="icon go" aria-hidden="true"><use href="#arrow"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="results-layout" class="hidden">
+        <section class="major-section" id="general" aria-labelledby="general-heading">
+          <div class="major-header">
+            <div><h2 id="general-heading">General scenepacks</h2><span id="general-badge"></span></div>
+            <button id="general-search-btn" class="section-btn primary hidden">Search General</button>
           </div>
-          <span id="youtube-badge" class="status-badge status-idle">Ready</span>
-        </div>
-
-        <div id="youtube-state" class="platform-state">
-          Enter a movie or web series name above to discover YouTube scenepacks.
-        </div>
-        <div id="youtube-results" class="results-list"></div>
-      </section>
-
-      <section class="platform-section" aria-labelledby="instagram-heading">
-        <div class="section-header">
-          <div>
-            <h2 id="instagram-heading">Instagram Scenepacks</h2>
-            <p class="section-subtitle">Direct post and reel permalinks for creator packs</p>
+          <div class="results-grid">
+            <section class="platform-section" aria-labelledby="youtube-heading">
+              <div class="section-header">
+                <h3 id="youtube-heading"><svg class="icon" aria-hidden="true"><use href="#youtube"/></svg>YouTube</h3>
+                <span id="youtube-badge"></span>
+              </div>
+              <div id="youtube-state"></div>
+              <div id="youtube-results" class="results-list"></div>
+            </section>
+            <section class="platform-section" aria-labelledby="instagram-heading">
+              <div class="section-header">
+                <h3 id="instagram-heading"><svg class="icon" aria-hidden="true"><use href="#instagram"/></svg>Instagram</h3>
+                <span id="instagram-badge"></span>
+              </div>
+              <div id="instagram-state"></div>
+              <div id="instagram-results" class="results-list"></div>
+              <div id="instagram-manual-aid" class="manual-aid hidden"></div>
+            </section>
           </div>
-          <span id="instagram-badge" class="status-badge status-idle">Ready</span>
-        </div>
+        </section>
+        <section class="major-section" id="characters" aria-labelledby="characters-heading" hidden>
+          <div class="major-header">
+            <div><h2 id="characters-heading">Character scenepacks</h2><span id="characters-badge"></span></div>
+            <button id="characters-search-btn" class="section-btn primary hidden">Search Characters</button>
+          </div>
+          <div id="characters-state"></div>
+          <div id="characters-groups" class="groups-list"></div>
+        </section>
+        <section class="major-section" id="duos" aria-labelledby="duos-heading" hidden>
+          <div class="major-header">
+            <div><h2 id="duos-heading">Character duo scenepacks</h2><span id="duos-badge"></span></div>
+            <button id="duos-search-btn" class="section-btn primary hidden">Search Duos</button>
+          </div>
+          <div id="duos-state"></div>
+          <div id="duos-groups" class="groups-list"></div>
+        </section>
+      </div>
+      <div id="search-meta" aria-live="polite"></div>
+    </div>
+  </main>
+  <footer class="wrap">
+    <p>SceneFinder links to original content. It does not host, download, or distribute media.<br>
+      Check copyright and obtain permission before reusing footage.</p>
+    <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+  </footer>
 
-        <div id="instagram-state" class="platform-state">
-          Enter a movie or web series name above to discover Instagram scenepacks.
-        </div>
-        <div id="instagram-results" class="results-list"></div>
-        <div id="instagram-manual-aid" class="manual-aid hidden"></div>
-      </section>
-    </main>
-
-    <footer class="site-footer">
-      <p>
-        SceneFinder is a discovery and linking tool. It does not host, download, or distribute media.
-        Users are responsible for verifying copyright and obtaining appropriate permissions before reusing footage.
-      </p>
-    </footer>
-  </div>
-
-  <script src="/static/script.js"></script>
+  <dialog id="help-dialog" aria-labelledby="help-title">
+    <button class="dismiss" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
+    <h2 id="help-title">How it works</h2>
+    <ol>
+      <li><strong>Start with a title</strong>Enter a movie, series, or character. Add the release year to help distinguish similar titles.</li>
+      <li><strong>Choose a section</strong>General covers the full title. Character and Character Duo let you focus on a person or pairing when cast information is available.</li>
+      <li><strong>Search on demand</strong>Use a section’s search button or search one group. Switching sections and viewing existing results won’t run another search.</li>
+      <li><strong>Open the original</strong>Check creator instructions and permissions. Quality claims and unverified captions come from listings.</li>
+    </ol>
+  </dialog>
+  <dialog id="recent-dialog" aria-labelledby="recent-title">
+    <button class="dismiss" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
+    <h2 id="recent-title">Recent searches</h2>
+    <p>Choose a query to fill the search box. History clears when you reload this page.</p>
+    <div id="history-list"></div>
+    <button id="clear-history">Clear history</button>
+  </dialog>
 </body>
 </html>

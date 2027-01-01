@@ -13,6 +13,7 @@ class PlatformStatus(str, Enum):
     NO_RESULTS = "no_results"
     PARTIAL_RESULTS = "partial_results"
     MISSING_CREDENTIALS = "missing_credentials"
+    BUDGET_EXHAUSTED = "budget_exhausted"
     RATE_LIMITED = "rate_limited"
     ACCESS_RESTRICTED = "access_restricted"
     TIMEOUT = "timeout"
@@ -132,3 +133,5 @@ class HealthResponse(BaseModel):
     cache_enabled: bool
     youtube: ProviderHealth
     instagram: ProviderHealth
+    tmdb: ProviderHealth | None = None
+    gemini: ProviderHealth | None = None

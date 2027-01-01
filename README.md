@@ -1,10 +1,16 @@
-# SceneFinder
+# SceneFinder V2
 
 **Less searching. More editing.**
 
-SceneFinder is an automated scenepack discovery engine for video editors. Enter a movie, web series, or character name once, and SceneFinder concurrently searches **YouTube** and **Instagram** (via permitted APIs), filters out reviews/trailers/tutorials/fan-edits, removes duplicates, and returns direct links to the original videos, posts, and reels.
+SceneFinder V2 is an intelligent, movie-aware and series-aware scenepack discovery engine for video editors. Enter a movie or web series name once, and SceneFinder automatically resolves the title via **TMDB**, discovers key characters and meaningful character pairs via **Google Gemini** (with deterministic TMDB cast fallback if AI is unavailable), and concurrently searches **YouTube** and **Instagram** into three organized sections:
+
+1. **General Scenepacks** — full movie/series scenepacks (enriched with TMDB original/alternative titles).
+2. **Character Scenepacks** — character-specific scenepacks grouped by important cast members.
+3. **Character Duo Scenepacks** — curated relationship/rivalry/partner duo scenepacks requiring evidence for both characters.
 
 > **Responsible Usage Notice:** SceneFinder is a discovery and linking tool only. It does not download, host, or distribute copyrighted footage. Users are responsible for verifying copyright and obtaining appropriate permissions before reusing any footage.
+>
+> **TMDB Attribution:** This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ---
 
@@ -12,9 +18,10 @@ SceneFinder is an automated scenepack discovery engine for video editors. Enter 
 
 - **Backend:** Python 3.11+ (tested on Python 3.13.13), FastAPI, Uvicorn
 - **HTTP & Concurrency:** HTTPX (`AsyncClient` with connection pooling), `asyncio`
+- **Metadata & AI Intelligence:** TMDB API v3 (`api.tmdb.org/3`), official `google-genai` SDK (`gemini-3.5-flash-lite` primary + single `gemini-3.1-flash-lite` fallback)
 - **Validation & Config:** Pydantic v2, `pydantic-settings`, `python-dotenv`
-- **Cache:** SQLite (TTL-based per-platform cache, parameterized queries)
-- **Frontend:** HTML5, CSS3, Vanilla JavaScript (served by FastAPI, XSS-safe DOM rendering)
+- **Cache & Budgeting:** SQLite (TTL cache for search results, 7-day cache for TMDB/Gemini analyses, daily API quota tracker)
+- **Frontend:** HTML5, CSS3, Vanilla JavaScript (served by FastAPI, XSS-safe DOM rendering, progressive 3-section loading, `AbortController` race-condition protection)
 - **Testing:** Pytest, `pytest-asyncio`
 
 ---
@@ -24,45 +31,57 @@ SceneFinder is an automated scenepack discovery engine for video editors. Enter 
 ```text
 SceneFinder/
 ├── app/
-│   ├── main.py                 # FastAPI app + static frontend serving
-│   ├── config.py               # Environment & settings loader
-│   ├── models.py               # Pydantic response & status schemas
+│   ├── main.py                      # FastAPI app, static frontend & lifecycle cleanup
+│   ├── config.py                    # V1 & V2 environment configuration & budgets
+│   ├── models.py                    # V1 response & /api/health schemas
+│   ├── models_v2.py                 # V2 TMDB, Gemini, group & budget Pydantic schemas
 │   ├── api/
-│   │   └── search.py           # GET /api/search and GET /api/health
+│   │   └── search.py                # /api/search, /api/v2/plan, /api/v2/search, /api/v2/expand, /api/health
 │   ├── providers/
-│   │   ├── base.py             # Shared HTTP retry, timeout, and error mapping
-│   │   ├── youtube.py          # YouTube Data API v3 provider (search.list + videos.list)
-│   │   ├── instagram.py        # Instagram router + Meta Graph Hashtag adapter
-│   │   └── web_search.py       # Serper, Tavily, and Brave web-search adapters for IG
+│   │   ├── base.py                  # Shared HTTP retry, timeout, and error mapping
+│   │   ├── youtube.py               # YouTube Data API v3 provider (search.list + videos.list)
+│   │   ├── instagram.py             # Instagram router + Meta Graph Hashtag adapter
+│   │   ├── web_search.py            # Serper, Tavily, Brave adapters (source_title anti-pollution fixes)
+│   │   ├── tmdb.py                  # TMDB movie/TV search, details, credits, aggregate_credits
+│   │   └── gemini.py                # Official google-genai structured output provider
 │   ├── engine/
-│   │   ├── query_generator.py  # Dynamic template-based query & hashtag generator
-│   │   ├── normalizer.py       # Input normalization, URL validation, duration parser
-│   │   ├── relevance.py        # Context-aware rule-based scenepack filter
-│   │   ├── ranking.py          # Relevance & quality-aware ranking
-│   │   ├── deduplication.py    # Canonical ID deduplication
-│   │   └── search_service.py   # Concurrent orchestration + SQLite TTL caching
+│   │   ├── query_generator.py       # Dynamic general query & hashtag generator
+│   │   ├── normalizer.py            # Input normalization, URL validation, duration parser
+│   │   ├── relevance.py             # General rule-based scenepack filter
+│   │   ├── ranking.py               # Relevance & quality-aware ranking
+│   │   ├── deduplication.py         # Canonical ID deduplication
+│   │   ├── search_service.py        # V1 general search orchestration
+│   │   ├── title_resolver.py        # TMDB disambiguation, year/season hints & candidate scoring
+│   │   ├── character_discovery.py   # Strict Gemini validation & TMDB cast fallback
+│   │   ├── search_planner.py        # Context-aware General/Character/Duo query builder
+│   │   ├── character_relevance.py   # Primary-title character & duo filtering (prevents tag spam/pollution)
+│   │   ├── request_budget.py        # Per-search budgets, SQLite daily quota tracker, IP rate limiter
+│   │   └── search_service_v2.py     # Progressive V2 orchestrator, coalescing, reuse & caching
 │   └── storage/
-│       └── cache.py            # SQLite TTL cache (never caches transient errors)
+│       └── cache.py                 # SQLite TTL cache (versioned IG keys, never caches errors)
 ├── frontend/
 │   ├── index.html
 │   ├── style.css
 │   └── script.js
 ├── scripts/
-│   ├── test_instagram.py       # Standalone Phase 1 Instagram PoC CLI
-│   ├── test_youtube.py         # Standalone YouTube retrieval CLI
-│   └── benchmark.py            # Multi-query search benchmark CLI
+│   ├── test_instagram.py            # Standalone Phase 1 Instagram PoC CLI
+│   ├── test_youtube.py              # Standalone YouTube retrieval CLI
+│   └── benchmark.py                 # Multi-query search benchmark CLI
 ├── tests/
-│   ├── test_engine.py          # Unit tests (queries, URLs, relevance, dedup, ranking)
-│   ├── test_cache.py           # Unit tests (SQLite TTL & error non-caching)
-│   ├── test_integration_mocked.py  # Mocked integration & API tests
-│   └── test_live_integration.py    # Live API tests (run when keys are present)
+│   ├── test_engine.py               # V1 query, URL, relevance, IG anti-pollution & ranking tests
+│   ├── test_cache.py                # SQLite TTL & error non-caching tests
+│   ├── test_integration_mocked.py   # V1 mocked concurrent & FastAPI route tests
+│   ├── test_live_integration.py     # Live V1 YouTube & Instagram tests
+│   ├── test_v2_tmdb_and_gemini.py   # TMDB parsing, Gemini validation, 503 fallback & loop lifecycle tests
+│   ├── test_v2_relevance_and_budget.py  # Character/duo filtering, budgets, coalescing & V2 API tests
+│   └── test_live_v2.py              # Live 3-section V2 & Gemini-independent fallback tests
 ├── docs/
-│   ├── retrieval_research.md   # Instagram & YouTube API/quota research
-│   └── test_report.md          # Verification & test execution summary
+│   ├── retrieval_research.md        # Instagram & YouTube API/quota research
+│   └── test_report.md               # V1 & V2 verification & benchmark summary
 ├── .env.example
 ├── .gitignore
 ├── requirements.txt
-├── start.bat                   # Optional Windows quick-start script
+├── start.bat
 └── README.md
 ```
 
@@ -72,19 +91,19 @@ SceneFinder/
 
 ### 1. Prerequisites
 - **Python 3.11 or later** (verify with `python --version`)
-- **YouTube Data API v3 key** (for YouTube discovery)
+- **YouTube Data API v3 key** (`YOUTUBE_API_KEY`)
 - **Instagram discovery key** (`SERPER_API_KEY` recommended, or `TAVILY_API_KEY`, `BRAVE_API_KEY`, or Meta Graph credentials)
+- **TMDB API key** (`TMDB_API_KEY` — v3 API key or v4 Read Access Token for character discovery)
+- **Google Gemini API key** (`GEMINI_API_KEY` — optional for duo & alias intelligence; falls back to TMDB cast automatically if unavailable)
 
 ### 2. Create a Virtual Environment & Install Dependencies
-Open PowerShell or Command Prompt inside the `SceneFinder` folder:
+Open PowerShell or Command Prompt inside `d:\SCENEFINDER`:
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 ```
-
-*(If `python` opens the Microsoft Store alias on your PC, run `C:\Users\<YourUser>\AppData\Local\Programs\Python\Python313\python.exe -m venv .venv`.)*
 
 ### 3. Configure `.env`
 Copy `.env.example` to `.env`:
@@ -93,30 +112,13 @@ Copy `.env.example` to `.env`:
 copy .env.example .env
 ```
 
-Edit `.env` and add your keys (never commit `.env` to Git).
+Edit `.env` and fill in your credentials (never commit `.env` to Git):
 
-#### Obtaining a YouTube Data API v3 Key
-1. Go to [Google Cloud Console](https://console.cloud.google.com/).
-2. Create or select a project.
-3. Navigate to **APIs & Services -> Library**, search for **YouTube Data API v3**, and click **Enable**.
-4. Go to **APIs & Services -> Credentials -> Create Credentials -> API key**.
-5. Set `YOUTUBE_API_KEY=your_key_here` in `.env`.
-
-#### Configuring Instagram Discovery
-Instagram blocks unauthenticated automated scraping on `/popular/` and `/explore/tags/` pages (returning login-gated HTML). SceneFinder uses interchangeable, permitted API adapters:
-
-- **Option A — Serper API (Recommended free start):**
-  1. Sign up at [serper.dev](https://serper.dev/) (**2,500 free queries**, no credit card required).
-  2. Set `SERPER_API_KEY=your_key_here` in `.env` (keep `INSTAGRAM_PROVIDER=auto` or `serper`).
-- **Option B — Tavily Search API:**
-  1. Sign up at [tavily.com](https://tavily.com/) (**1,000 free credits/month**, no credit card required).
-  2. Set `TAVILY_API_KEY=your_key_here` in `.env`.
-- **Option C — Brave Search API:**
-  1. Sign up at [brave.com/search/api](https://brave.com/search/api/) (**$5/month free credits**, ~1,000 queries/month; credit card required).
-  2. Set `BRAVE_API_KEY=your_key_here` in `.env`.
-- **Option D — Official Meta Instagram Hashtag Search API:**
-  1. Requires an Instagram Business/Creator account linked to a Meta App approved for `Instagram Public Content Access` and `instagram_basic`.
-  2. Set `INSTAGRAM_ACCESS_TOKEN` and `INSTAGRAM_BUSINESS_ACCOUNT_ID` in `.env`.
+- **YouTube Data API v3:** Google Cloud Console -> Enable **YouTube Data API v3** -> Create API Key -> set `YOUTUBE_API_KEY`.
+- **Instagram Discovery (Serper recommended free tier):** Sign up at [serper.dev](https://serper.dev/) (2,500 free queries, no card required) -> set `SERPER_API_KEY`.
+- **TMDB API Key:** Register for a non-commercial developer key at [developer.themoviedb.org](https://developer.themoviedb.org/) -> set `TMDB_API_KEY`.
+  - *Connectivity Note:* Some regional ISPs interfere with `api.themoviedb.org` DNS resolution. SceneFinder defaults `TMDB_BASE_URL=https://api.tmdb.org/3` (TMDB's official alternate endpoint), which works directly without proxy hacks.
+- **Google Gemini API Key:** Create a free-tier key in Google AI Studio -> set `GEMINI_API_KEY`. Defaults to `GEMINI_MODEL=gemini-3.5-flash-lite` (using minimal thinking level for speed) with a single fallback attempt to `GEMINI_FALLBACK_MODEL=gemini-3.1-flash-lite` only on HTTP `503`/`404` (`HttpRetryOptions(attempts=1)` disables hidden SDK multi-retry loops).
 
 ---
 
@@ -125,86 +127,63 @@ Instagram blocks unauthenticated automated scraping on `/popular/` and `/explore
 | Variable | Required | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `YOUTUBE_API_KEY` | For YouTube | `""` | Google Cloud YouTube Data API v3 key |
-| `YOUTUBE_MAX_QUERIES_PER_SEARCH` | No | `2` | Max `search.list` calls per user search (1-5) |
-| `YOUTUBE_RESULTS_PER_QUERY` | No | `15` | Results requested per `search.list` call (1-50) |
-| `INSTAGRAM_PROVIDER` | No | `auto` | `auto`, `serper`, `tavily`, `brave`, or `meta_graph` |
-| `INSTAGRAM_MAX_QUERIES_PER_SEARCH` | No | `3` | Max upstream IG/web queries per user search (1-6) |
-| `INSTAGRAM_RESULTS_PER_QUERY` | No | `10` | Hits requested per query (1-20) |
-| `SERPER_API_KEY` | Optional IG | `""` | Serper Google Search JSON API key |
+| `SERPER_API_KEY` | Recommended IG | `""` | Serper Google Search JSON API key |
 | `TAVILY_API_KEY` | Optional IG | `""` | Tavily Search API key |
 | `BRAVE_API_KEY` | Optional IG | `""` | Brave Search API key |
-| `INSTAGRAM_ACCESS_TOKEN` | Optional IG | `""` | Meta Graph API token |
+| `INSTAGRAM_ACCESS_TOKEN` | Optional IG | `""` | Official Meta Graph API token |
 | `INSTAGRAM_BUSINESS_ACCOUNT_ID` | Optional IG | `""` | Meta IG Business/Creator User ID |
-| `META_GRAPH_API_VERSION` | No | `v22.0` | Meta Graph API version |
-| `DEFAULT_MAX_RESULTS_PER_PLATFORM` | No | `15` | Default result cap per platform |
-| `HTTP_TIMEOUT_SECONDS` | No | `10.0` | Upstream HTTP timeout |
-| `HTTP_MAX_RETRIES` | No | `2` | Bounded retries on 5xx / timeout / short 429 |
-| `MAX_CONCURRENT_REQUESTS` | No | `6` | Bounded upstream concurrency |
+| `TMDB_API_KEY` | For V2 Characters | `""` | TMDB v3 API key or v4 Bearer token |
+| `TMDB_BASE_URL` | No | `https://api.tmdb.org/3` | TMDB API base URL |
+| `TMDB_LANGUAGE` | No | `en-US` | Metadata language |
+| `TMDB_MAX_CAST_CANDIDATES` | No | `30` | Cast entries supplied for character selection (5-60) |
+| `GEMINI_API_KEY` | Optional V2 Duos | `""` | Google Gemini API key |
+| `GEMINI_MODEL` | No | `gemini-3.5-flash-lite` | Primary lightweight Gemini model |
+| `GEMINI_FALLBACK_MODEL` | No | `gemini-3.1-flash-lite` | Single fallback model tried only on 503/404 |
+| `GEMINI_MAX_CHARACTERS` | No | `10` | Max discovered character groups (3-15) |
+| `GEMINI_MAX_PAIRS` | No | `5` | Max discovered duo groups (1-8) |
+| `V2_INITIAL_YOUTUBE_BUDGET` | No | `8` | Max YouTube search calls per uncached V2 search |
+| `V2_INITIAL_SERPER_BUDGET` | No | `10` | Max Serper requests per uncached V2 search |
+| `V2_AUTO_SEARCH_CHARACTERS` | No | `4` | Character groups auto-searched initially |
+| `V2_AUTO_SEARCH_PAIRS` | No | `2` | Duo groups auto-searched initially |
+| `V2_DAILY_YOUTUBE_LIMIT` | No | `90` | App-level daily YouTube search safety cap |
+| `V2_DAILY_SERPER_LIMIT` | No | `200` | App-level daily Serper safety cap |
 | `CACHE_ENABLED` | No | `true` | Enable SQLite TTL cache |
-| `CACHE_DB_PATH` | No | `data/scenefinder_cache.db` | SQLite cache file path |
-| `CACHE_TTL_SECONDS` | No | `1800` | Cache TTL in seconds (30 minutes) |
+| `CACHE_TTL_SECONDS` | No | `1800` | Search result cache TTL (30 minutes) |
+| `ANALYSIS_CACHE_TTL_SECONDS` | No | `604800` | TMDB & Gemini analysis cache TTL (7 days) |
 
 ---
 
 ## Running the Website
 
-Activate `.venv` and start Uvicorn:
-
 ```powershell
 .venv\Scripts\activate
-uvicorn app.main:app --reload
+uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Or double-click / run `start.bat` on Windows.
-
-Then open your browser to:
+Open:
 - **Web UI:** [http://127.0.0.1:8000](http://127.0.0.1:8000)
 - **Health Check:** [http://127.0.0.1:8000/api/health](http://127.0.0.1:8000/api/health)
 - **API Docs (Swagger):** [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
 
 ---
 
-## Running Tests & Standalone Scripts
+## Running Tests
 
-### Automated Test Suite
 ```powershell
 .venv\Scripts\activate
-pytest -v
-```
-- Unit and mocked integration tests always run offline.
-- Live integration tests (`tests/test_live_integration.py`) automatically run when `YOUTUBE_API_KEY` and/or an Instagram provider key are configured in `.env`.
+# Offline unit & mocked integration tests (38 tests):
+pytest -v tests --ignore=tests/test_live_integration.py --ignore=tests/test_live_v2.py
 
-### Standalone CLI Verification Scripts
-```powershell
-python scripts/test_instagram.py "Breaking Bad"
-python scripts/test_instagram.py --all-titles
-python scripts/test_youtube.py "Breaking Bad"
-python scripts/benchmark.py --no-cache
+# Complete suite including live API tests (requires .env keys & network):
+pytest -v tests
 ```
 
 ---
 
-## Provider Limits & Potential Costs
+## Provider Limits & Known Limitations
 
-1. **YouTube Data API v3:** Free within quota. As of June 2026, `search.list` uses a dedicated bucket of **100 calls/day** per Google Cloud project (`1 unit/call`), while `videos.list` uses `1 unit/call` from the general 10,000-unit pool. Keep `YOUTUBE_MAX_QUERIES_PER_SEARCH=2` and `CACHE_ENABLED=true` to conserve quota (~50 uncached searches/day, unlimited cached searches).
-2. **Serper API:** 2,500 free queries one-time on signup; paid prepaid tiers start around \$50 / 50,000 queries.
-3. **Tavily API:** 1,000 free credits/month; PAYGO beyond free tier (\$0.008/credit).
-4. **Brave Search API:** \$5/month free credits (~1,000 queries/month); \$5 per 1,000 requests thereafter.
-5. **Meta Instagram Hashtag Search API:** Free API access, but limited to **30 unique hashtags per rolling 7-day window** per Business/Creator account and requires Meta App Review.
-
----
-
-## Known Limitations
-
-- **Instagram Coverage:** Web search adapters (`serper`, `tavily`, `brave`) only discover publicly indexed `/p/` and `/reel/` URLs; private, unindexed, or newly posted Instagram reels may not appear. When no Instagram provider key is configured, SceneFinder displays a clear configuration message and separate manual hashtag lookup links.
-- **Creator Quality Claims:** Phrases like `4K`, `1080p`, `60fps`, `No Watermark`, and `No Subtitles` are parsed from creator titles/descriptions and explicitly labeled `(creator-claimed)`. YouTube's `definition="hd"` flag does not verify exact resolution.
-- **Rule-Based Filtering:** Deterministic rules filter out reviews, trailers, tutorials, and fan edits without paid AI calls, though ambiguous character-only searches or unconventional video titles may require user judgment.
-
----
-
-## Troubleshooting
-
-- **`python` is not recognized or opens Microsoft Store:** Check your Python path (`where.exe py` or `C:\Users\<User>\AppData\Local\Programs\Python\Python313\python.exe`) and recreate `.venv` using that executable.
-- **YouTube shows `missing_credentials` or `access_restricted`:** Verify `YOUTUBE_API_KEY` in `.env`, confirm **YouTube Data API v3** is enabled in Google Cloud Console, and restart the Uvicorn server.
-- **YouTube shows `rate_limited`:** You hit the 100-call/day `search.list` default quota. Enable caching (`CACHE_ENABLED=true`) or request a quota extension in Google Cloud Console.
-- **Instagram shows `missing_credentials`:** Add `SERPER_API_KEY` or `TAVILY_API_KEY` to `.env` and restart the server.
+1. **YouTube Data API v3 Quota:** `search.list` consumes `100` units per call out of Google Cloud's default `10,000` units/day project quota (or the dedicated daily `search.list` quota bucket), so uncached V2 searches are conservatively budgeted (`8` YT search calls per cold search -> ~12 uncached searches/day without exceeding free quota; warm cached searches use `0`). If the Google Cloud project hits YouTube's daily limit, SceneFinder displays `Quota exhausted` on YouTube while keeping cached results and Instagram discovery working.
+2. **Instagram Discovery via Web Search (`serper`):** Discovers only publicly indexed `/p/` and `/reel/` URLs. To prevent Google comment/recommended-grid snippet pollution, Character & Duo filtering evaluates only the indexed `source_title` and `matched_hashtag` (never unverified snippet continuations) and displays `Index caption (unverified)` on every card.
+3. **Character/Duo Attribution Rule:** To prevent general compilation packs (`"Interstellar Scene Pack"`) or hashtag-stuffed descriptions from polluting character or duo sections, character/duo matching requires title-level evidence (`source_title` / YouTube `title` / hashtag) for the target character (or both characters in a duo).
+4. **Gemini Availability & Fallback:** Free-tier Gemini models (`gemini-3.5-flash-lite` / `gemini-3.1-flash-lite`) can experience transient HTTP `503`/`504` spikes under load. SceneFinder attempts at most 1 primary + 1 alternative request with zero SDK hidden retries, then falls back seamlessly to TMDB cast discovery (`tmdb_fallback`) so General and Character sections continue working without duos.
+5. **Regional Indie / Niche Coverage:** For niche or older regional titles (e.g. *Yeh Jawaani Hai Deewani*), creators often use informal nicknames/abbreviations (`"YJHD"`, `"Bunny"`, `"Naina"`), so some character/duo slots may legitimately return `No relevant results`.

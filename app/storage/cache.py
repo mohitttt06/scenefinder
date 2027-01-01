@@ -49,6 +49,25 @@ class SQLiteSearchCache:
     def make_key(platform: str, normalized_query: str, max_results: int, provider: str) -> str:
         return f"v2:{platform}:{provider}:{max_results}:{normalized_query.casefold()}"
 
+    @staticmethod
+    def make_tmdb_key(query_or_id: str) -> str:
+        return f"v2:tmdb:{query_or_id.casefold()}"
+
+    @staticmethod
+    def make_analysis_key(tmdb_id: int, media_type: str, model: str) -> str:
+        return f"v4:analysis:{media_type}:{tmdb_id}:{model}"
+
+    @staticmethod
+    def make_context_key(
+        scope: str,
+        media_key: str,
+        entity_id: str,
+        platform: str,
+        provider: str,
+        max_results: int,
+    ) -> str:
+        return f"v2:{scope}:{media_key}:{entity_id}:{platform}:{provider}:{max_results}"
+
     def get(self, cache_key: str) -> dict[str, Any] | None:
         """Retrieve a non-expired cached payload, deleting expired entries."""
         if self.ttl_seconds <= 0:
@@ -82,16 +101,40 @@ class SQLiteSearchCache:
         platform: str,
         status: PlatformStatus,
         payload: dict[str, Any],
+        ttl_seconds: int | None = None,
     ) -> bool:
         """Store a cacheable platform payload with TTL expiration.
 
         Transient errors, rate limits, and missing-credential responses are never cached.
         """
-        if self.ttl_seconds <= 0 or status not in CACHEABLE_STATUSES:
+        effective_ttl = self.ttl_seconds if ttl_seconds is None else max(0, ttl_seconds)
+        if effective_ttl <= 0 or status not in CACHEABLE_STATUSES:
             return False
+        return self._write_entry(cache_key, platform, payload, effective_ttl)
+
+    def set_raw(
+        self,
+        cache_key: str,
+        category: str,
+        payload: dict[str, Any],
+        ttl_seconds: int | None = None,
+    ) -> bool:
+        """Store a validated intelligence/metadata payload with explicit TTL."""
+        effective_ttl = self.ttl_seconds if ttl_seconds is None else max(0, ttl_seconds)
+        if effective_ttl <= 0:
+            return False
+        return self._write_entry(cache_key, category, payload, effective_ttl)
+
+    def _write_entry(
+        self,
+        cache_key: str,
+        platform: str,
+        payload: dict[str, Any],
+        ttl_seconds: int,
+    ) -> bool:
         self._ensure_init()
         now = time.time()
-        expires_at = now + self.ttl_seconds
+        expires_at = now + ttl_seconds
         serialized = json.dumps(payload, ensure_ascii=False)
         with self._connect() as conn:
             conn.execute(
